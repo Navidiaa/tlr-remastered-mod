@@ -2,11 +2,13 @@
 
 # 最后的神迹 Remastered · 游戏 Mod
 
+> **本项目不包含游戏源文件，请自行查找。** 仅适配 Switch 版 **1.0.1**（`v65536`）。
+
 面向 Apple Silicon Mac、iPhone 和 iPad 的非官方改版源码。包含游戏内的怪物与任务手册、素材反查和追踪、地图标记、敌人血量、转职信息、难度与技能经验倍率，以及键盘、手柄和触控适配。
 
 [下载源码 ZIP](https://github.com/Navidiaa/tlr-remastered-mod/archive/refs/heads/main.zip) · [功能与按键](docs/controls.md) · [修改模组](docs/editing.md) · [配套 App 遗迹图鉴](https://github.com/Navidiaa/remnant-wiki)
 
-**仓库只提供模组和构建工具。** 编辑源码和离线自检无需游戏。运行游戏须自行准备合法持有的 Switch 版 `1.0.1`（`v65536`）文件。这里不提供游戏本体、ROM、密钥、汉化资源、个人存档或包含原作内容的安装包。PC 版、原生移动版和其他游戏版本不适用。
+仓库和 Releases 只提供模组源码、配套数据和构建工具。编辑模组和离线自检无需游戏。安装时请使用自己合法持有的游戏文件。
 
 ## 先试改或检查源码
 
@@ -36,29 +38,16 @@ xcodebuild -downloadComponent MetalToolchain
 
 若 `xcodebuild -version` 显示的不是所选 Xcode，请在 Xcode → Settings → Locations 选择 Command Line Tools。使用其他版本的 Metal 时，先查看上游给出的兼容性提示。确实要继续，可在 `mac`、`xcode` 或 `ios` 命令末尾加 `--allow-other-metal`。本项目的本地构建使用 Xcode 27.1 和该选项。
 
-## 准备游戏文件
+## 检查本地版本
 
-把自己的完整游戏文件放在仓库外。例如 `$HOME/Games/TLR/v65536` 下应有以下内容。
-
-```text
-v65536/
-├── ExeFS/
-│   ├── main.npdm
-│   ├── main
-│   ├── rtld
-│   ├── sdk
-│   └── subsdk0
-└── RomFS.img
-```
-
-`RomFS.img` 指 nxnative 已生成的 `DMROMFS1` 格式。也可用完整、已合并更新的 `romfs/` 目录代替它，里面应有 `TLR/Content/Paks/TLR-Switch.pak` 及其他配套文件。两种资源格式只保留一种。不要把压缩包、卡带文件或单独的更新文件直接改名。
+把 `GAME` 改成仓库外的[本地游戏目录](docs/editing.md#检查本地游戏目录)，再运行检查。
 
 ```bash
 GAME="$HOME/Games/TLR/v65536"
 ./build.sh doctor --game "$GAME"
 ```
 
-将 `GAME` 改成自己的路径。检查命令会核对游戏标识 `0100AC800D022000`、三个模块的 Build ID 以及资源目录或镜像索引。它不能证明全部资源完好。以下命令在同一个终端执行，另开窗口时要重新设置 `GAME`。
+检查通过后在同一个终端执行以下安装命令。另开窗口时要重新设置 `GAME`。
 
 ## 安装到 Mac
 
