@@ -21,6 +21,7 @@
 | 游戏端补丁和菜单 | [profile/patches.py](../profile/patches.py)、`profile/*.S`、`profile/*.c`、`profile/*_patch.py` |
 | Mac 菜单、键盘和启动设置 | [front_mac.m](../runtime/dm/host/front_mac.m)、[launcher.c](../runtime/dm/mac/launcher.c) |
 | iOS 触控和布局 | [runtime/dm/ios/Sources](../runtime/dm/ios/Sources) |
+| Mac 与 iOS 的原创应用图标 | [tools/mod_icon.swift](../tools/mod_icon.swift)，改完运行 `./build.sh check`，打开 `.build/tests/icon.jpg` 预览 |
 | 生成索引、编译与打包 | [tools/prepare.py](../tools/prepare.py)、[tools/build.py](../tools/build.py) |
 
 任务编号须保持从 1 到 70 连续，并与图鉴一致。修改怪物、装备、地图或物品的引用前，请核对同一个 ID 在其他表中的用途。常规编辑不必修改 Build ID 或程序地址。

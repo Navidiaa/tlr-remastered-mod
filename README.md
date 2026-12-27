@@ -1,3 +1,5 @@
+<img src="docs/mod-icon.jpg" width="116" align="right" alt="原创 Mod 图标">
+
 # 最后的神迹 Remastered · 游戏 Mod
 
 面向 Apple Silicon Mac、iPhone 和 iPad 的非官方改版源码。包含游戏内的怪物与任务手册、素材反查和追踪、地图标记、敌人血量、转职信息、难度与技能经验倍率，以及键盘、手柄和触控适配。
@@ -65,7 +67,9 @@ GAME="$HOME/Games/TLR/v65536"
 open dist/TLR-Mod.app
 ```
 
-构建完成后，脚本会检查补丁、宝箱索引和本机临时签名。要长期使用，可以把 `dist/TLR-Mod.app` 拖到「应用程序」。首次需编译大量着色器，之后在同一目录构建可以复用缓存。不要在同一份仓库同时启动两个构建。
+构建完成后，脚本会检查补丁、宝箱索引、原创应用图标和本机临时签名。要长期使用，可以把 `dist/TLR-Mod.app` 拖到「应用程序」。请从应用图标或上面的 `open` 命令启动。直接无窗口运行包内的 `dmhost` 会跳过前端初始化，可能在首帧前退出。
+
+首次需编译大量着色器，之后在同一目录构建可以复用缓存。不要在同一份仓库同时启动两个构建。
 
 Mac 默认存档目录为 `~/Library/Application Support/TLR-Mod/0100AC800D022000/save`。首次用模组测试旧档时，完全退出游戏，先备份整个原存档目录 **包括隐藏的 `.tlr-mod`**，在副本上验证。使用图鉴联动请看[存档与局域网同步](https://github.com/Navidiaa/remnant-wiki/blob/main/docs/local-data.md)。
 

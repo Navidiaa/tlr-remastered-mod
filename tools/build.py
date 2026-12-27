@@ -197,11 +197,24 @@ def ui_test(simulator):
         "-jobs", "2", "CODE_SIGNING_ALLOWED=NO", cwd=harness)
 
 
+def make_icon(path):
+    # Both upstream packagers look for icon.jpg beside the prepared RomFS.
+    # Write only to our build tree, never to the player's game directory.
+    with tempfile.TemporaryDirectory(dir=BUILD) as temp:
+        icon = Path(temp) / "mod.jpg"
+        run("xcrun", "swift", ROOT / "tools/mod_icon.swift", icon)
+        data = icon.read_bytes()
+        if not data.startswith(b"\xff\xd8") or not data.endswith(b"\xff\xd9"):
+            raise ValueError("Mod 图标未生成")
+        update(path, data)
+
+
 def package(args):
     exefs, image, tree = validate_game(args.game.resolve())
     python = python_env()
     engine()
     compile_guest(ENGINE / "dm/host", PROFILE)
+    make_icon(WORK / "extract/v65536/icon.jpg")
     apple = args.target == "mac"
     out = ROOT / "dist"
     out.mkdir(exist_ok=True)
@@ -241,6 +254,8 @@ def package(args):
         ensure(resources / "dm")
         if (resources / "tlr_chest_index.json").read_bytes() != (ROOT / "data/chests.json").read_bytes():
             raise ValueError("Mac 包内宝箱索引不一致。")
+        if not (resources / "AppIcon.icns").is_file():
+            raise ValueError("Mac 包内缺少图标。")
         run("codesign", "--verify", "--deep", "--strict", artifact)
     print("输出", out / "TLR-Mod.xcworkspace" if args.target == "xcode" else artifact)
     if not apple:
@@ -275,6 +290,7 @@ def main():
             cli.error("该目录中已有另一个构建在运行。")
         if args.target == "check":
             run(sys.executable, ROOT / "tests/test_inputs.py")
+            make_icon(BUILD / "tests/icon.jpg")
             test()
         elif args.target == "ui-test":
             ui_test(args.simulator)
