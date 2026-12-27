@@ -17,7 +17,7 @@ brew install python@3.12
 ./build.sh check
 ```
 
-安装完整 Xcode 并至少打开一次，完成初始组件安装。`check` 在本地生成索引、编译 ARM64 补丁，运行 4 项输入检查和 10 项原生测试，不下载游戏或上游框架。第一次修改可以从 [装备效果文字](data/equipment_effects.json) 入手，保存后再执行 `./build.sh check`。查看 [编辑指南](docs/editing.md) 了解哪些修改需要重新打包。
+安装完整 Xcode 并至少打开一次，完成初始组件安装。`check` 在本地生成索引、编译 ARM64 补丁，运行 4 项输入检查和 10 项原生测试，不下载游戏或上游框架。第一次修改可以从 [装备效果文字](data/equipment_effects.json) 入手，保存后再执行 `./build.sh check`。查看 [编辑指南](docs/editing.md) 了解哪些修改需要重新打包。若只改手柄或布局，可以直接运行[无游戏文件的 iOS 界面测试](docs/editing.md#不带游戏测试-ios-界面)。
 
 ## 准备构建环境
 
@@ -30,7 +30,9 @@ xcodebuild -downloadComponent MetalToolchain
 ./build.sh doctor
 ```
 
-已有 .NET 10 SDK 可以跳过第二行。若 `xcodebuild -version` 显示的不是所选 Xcode，请在 Xcode → Settings → Locations 选择 Command Line Tools。使用其他版本的 Metal 时，先查看上游给出的兼容性提示。确实要继续，可在 `mac`、`xcode` 或 `ios` 命令末尾加 `--allow-other-metal`。本项目的本地构建使用 Xcode 27.1 和该选项。
+已有 .NET 10 SDK 可以跳过第二行。Homebrew 提供的默认版本可能变化，运行 `dotnet --list-runtimes` 确认存在 `Microsoft.NETCore.App 10.x`。如果缺少，请安装 [.NET 10 的 macOS Arm64 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)。
+
+若 `xcodebuild -version` 显示的不是所选 Xcode，请在 Xcode → Settings → Locations 选择 Command Line Tools。使用其他版本的 Metal 时，先查看上游给出的兼容性提示。确实要继续，可在 `mac`、`xcode` 或 `ios` 命令末尾加 `--allow-other-metal`。本项目的本地构建使用 Xcode 27.1 和该选项。
 
 ## 准备游戏文件
 
@@ -73,11 +75,12 @@ Mac 默认存档目录为 `~/Library/Application Support/TLR-Mod/0100AC800D02200
 
 ```bash
 BUNDLE="org.example.myTLRMod"
+./build.sh doctor --ios --game "$GAME"
 ./build.sh xcode --game "$GAME" --bundle-id "$BUNDLE"
 open dist/TLR-Mod.xcworkspace
 ```
 
-1. 在 Xcode 中打开游戏目标的 Signing & Capabilities，选择自己的 Team，检查 Bundle Identifier 与 `BUNDLE` 一致。
+1. 在 Xcode 中打开游戏目标的 Signing & Capabilities，选择自己的 Team，检查 Bundle Identifier 与 `BUNDLE` 一致。两种 iOS 构建都请求 Increased Memory Limit，签名时请保留此能力并使用支持它的描述文件。
 2. 连接设备，按提示信任 Mac、启用开发者模式，选择真机并按 ⌘R。首次安装后先停止运行，继续复制资源。
 3. 两种 iOS 构建都将大体积游戏数据独立存放。用 `xcrun devicectl list devices` 查找自己的设备标识，然后执行下方命令。也可用 Finder 文件共享将构建出的 `RomFS.img` 复制到该 App 的文稿根目录。
 

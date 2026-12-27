@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-from prepare import ROOT, BUILD, run, update, compile_guest, test
+from prepare import ROOT, BUILD, run, update, compile_guest, generate_data, test
 from ensure_tlr_startup_skip import ensure
 
 ENGINE = BUILD / "nxnative"
@@ -21,6 +21,8 @@ TITLE = "0100AC800D022000"
 PROFILE = WORK / "profile" / TITLE
 UPSTREAM = "https://github.com/seedds/nxnative.git"
 REVISION = "ab20f4af54c1ca706ce86643200c67c45dfa0163"
+# Both entries in this revision's dm/gfx/tools/dmsh_chain.lock use this toolchain.
+METAL = "Apple metal version 32023.922 (metalfe-32023.922.4)"
 IDS = {
     "main": "3a8d0f8ee79cf08a48e975dbcb8de5ff",
     "sdk": "b2872a7bcc589969fb7afb8e372414e4",
@@ -119,16 +121,23 @@ def validate_game(folder):
     return exefs, image, tree
 
 
-def doctor(game):
+def doctor(game, ios=False):
     print(platform.machine(), "macOS", platform.mac_ver()[0], "Python", platform.python_version())
     errors = []
-    for tool in ("git", "xcodegen", "zstd", "glslang", "dotnet"):
+    other_metal = False
+    required = ["git", "make", "zstd", "glslangValidator", "dotnet"]
+    if ios:
+        required.append("xcodegen")
+    for tool in required:
         path = shutil.which(tool)
         print(tool, path or "未找到")
         if not path:
             errors.append(tool)
+    sdk = "iphoneos" if ios else "macosx"
     for command in (["xcodebuild", "-version"], ["xcrun", "--find", "clang"],
-                    ["xcrun", "metal", "-v"], ["dotnet", "--list-sdks"]):
+                    ["xcrun", "--sdk", sdk, "--show-sdk-version"],
+                    ["xcrun", "--sdk", sdk, "metal", "--version"],
+                    ["dotnet", "--list-sdks"], ["dotnet", "--list-runtimes"]):
         if not shutil.which(command[0]):
             errors.append(command[0])
             continue
@@ -137,8 +146,13 @@ def doctor(game):
         print(" ".join(command), "→", " / ".join(lines[:2]))
         if result.returncode or not lines:
             errors.append(" ".join(command))
-        elif command[0] == "dotnet" and not any(line.startswith("10.") for line in lines):
-            print("提示：参考构建使用 .NET SDK 10。请确认 SDK 与运行时可用。")
+        elif "metal" in command and METAL not in lines:
+            other_metal = True
+        elif command[-1] == "--list-runtimes" and not any(
+                line.startswith("Microsoft.NETCore.App 10.") for line in lines):
+            errors.append("Microsoft.NETCore.App 10.x（着色器转换器所需）")
+        elif command[-1] == "--list-sdks" and not any(line.startswith("10.") for line in lines):
+            print("提示：参考构建使用 .NET SDK 10，请确认当前 SDK 可编译 net10.0。")
     if game:
         _, image, _ = validate_game(game.resolve())
         print("游戏标识与三个模块的 Build ID 通过，资源类型", "RomFS.img" if image.is_file() else "romfs")
@@ -146,7 +160,14 @@ def doctor(game):
     print(f"本卷可用空间 {free:.1f} GiB")
     if errors:
         raise ValueError("请按 README 补齐工具：" + "、".join(dict.fromkeys(errors)))
-    print("环境检查通过。未下载依赖，未执行编译。")
+    if other_metal:
+        print("注意：工具已安装，但 Metal 与上游固定版本不一致，默认构建将停止。")
+        print("推荐切换至 Xcode 27.2 的 Metal 编译器，要求", METAL)
+        target = 'xcode --bundle-id "$BUNDLE"' if ios else "mac"
+        print(f'若接受兼容性风险，可在设置好 README 中的变量后执行 ./build.sh {target} --game "$GAME" --allow-other-metal')
+    else:
+        print("环境检查通过。")
+    print("未下载依赖，未执行编译。")
 
 
 def python_env():
@@ -160,6 +181,20 @@ def python_env():
         run(python, "-m", "pip", "install", "--disable-pip-version-check", "-r", requirements)
         update(stamp, requirements.read_bytes())
     return python
+
+
+def ui_test(simulator):
+    """Build and test the real iOS front end with a synthetic host and no game."""
+    if not re.fullmatch(r"[\da-fA-F]{8}-(?:[\da-fA-F]{4}-){3}[\da-fA-F]{12}", simulator):
+        raise ValueError("请从 xcrun simctl list devices available 选择 iOS 模拟器 UDID")
+    engine()
+    generate_data(ENGINE / "dm/host", BUILD / "tests/profile")
+    harness = ENGINE / "dm/ios/tests/duo"
+    run("xcodegen", "generate", "--spec", "project.yml", cwd=harness)
+    run("xcodebuild", "test", "-project", "DuoHarness.xcodeproj", "-scheme", "DuoHarness",
+        "-destination", "platform=iOS Simulator,id=" + simulator,
+        "-derivedDataPath", BUILD / "ui-tests", "-parallel-testing-enabled", "NO",
+        "-jobs", "2", "CODE_SIGNING_ALLOWED=NO", cwd=harness)
 
 
 def package(args):
@@ -214,7 +249,9 @@ def package(args):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("target", choices=["check", "doctor", "mac", "ios", "xcode"])
+    cli.add_argument("target", choices=["check", "doctor", "ui-test", "mac", "ios", "xcode"])
+    cli.add_argument("--simulator", help="ui-test 使用的 iOS 模拟器 UDID")
+    cli.add_argument("--ios", action="store_true", help="doctor 检查 iOS SDK、Metal 和 XcodeGen")
     cli.add_argument("--game", type=Path, help="包含 ExeFS 和 RomFS.img 或 romfs 的本地目录")
     cli.add_argument("--bundle-id", default="org.example.TLRMod", help="本地签名使用的 App 标识")
     cli.add_argument("--allow-other-metal", action="store_true", help="使用本机其他版本的 Metal 编译器")
@@ -222,11 +259,13 @@ def main():
     if platform.system() != "Darwin" or platform.machine() != "arm64" or sys.version_info < (3, 12):
         cli.error("需要 Apple Silicon Mac、原生 Python 3.12 或更新版本和完整 Xcode。")
     if args.target == "doctor":
-        doctor(args.game)
+        doctor(args.game, args.ios)
         return
     if not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", args.bundle_id):
         cli.error("请使用反向域名形式的 Bundle ID，如 org.example.TLRMod")
-    if args.target != "check" and not args.game:
+    if args.target == "ui-test" and not args.simulator:
+        cli.error("ui-test 需要 --simulator，运行 xcrun simctl list devices available 查看模拟器 UDID")
+    if args.target in ("mac", "ios", "xcode") and not args.game:
         cli.error("构建游戏需要 --game，离线自检请用 ./build.sh check")
     BUILD.mkdir(exist_ok=True)
     with (BUILD / "build.lock").open("w") as guard:
@@ -237,6 +276,8 @@ def main():
         if args.target == "check":
             run(sys.executable, ROOT / "tests/test_inputs.py")
             test()
+        elif args.target == "ui-test":
+            ui_test(args.simulator)
         else:
             package(args)
 

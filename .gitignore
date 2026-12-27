@@ -49,6 +49,11 @@ save/
 save.work/
 .tlr-mod/
 .tlr-monster-requests/
+.wiki-party-*
+battle.json
+acquisition.json
+素材追踪/
+*.party-backup-*
 pairing-code
 [Ee]xe[Ff][Ss]/
 [Rr]om[Ff][Ss]/

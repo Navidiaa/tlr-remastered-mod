@@ -2,7 +2,7 @@
 #import "DuoHarnessRuntime.h"
 #include "dm.h"
 #include "dm_input.h"
-#include "tlr_direct_touch.h"
+#include "save_sync.h"
 #include "haptics_apple.h"
 #include "hle.h"
 #include <pthread.h>
@@ -110,10 +110,6 @@ void front_ios_boot(void) {}
 bool dm_show_launcher(void *viewController, void (*done)(void)) { (void)viewController; (void)done; return false; }
 
 uint64_t g_t0_ns;
-void tlr_touch_cancel(void) {}
-bool tlr_touch_request(enum TlrListKind kind, int cursor, int row, int scroll, uint64_t began) {
-    return false;  // No running game controller in the layout harness.
-}
 
 uint64_t now_ns(void) { return 1; }
 uint64_t mtl_present_count(void) { return 0; }
@@ -135,6 +131,25 @@ int front_web_touch(void) { return 0; }
 int dm_players_reported(void) { return 1; }
 void dm_gfx_shot_at(long k, const char *path) { (void)k; (void)path; }
 void dm_input_hold(int on) { (void)on; }
+uint64_t dm_input_held_buttons(void) { return duo_harness_input().buttons; }
+// No guest sampling thread, Metal frames or cloud container in the layout fixture.
+void dm_input_set_button_filter(DmInputButtonFilter filter) { (void)filter; }
+void mtl_grab_next_present(void (^callback)(CGImageRef image)) {
+    if (callback) callback(NULL);
+}
+int save_sync_cloud_directory(const char *title, char *out, size_t size) {
+    (void)title;
+    if (out && size) out[0] = 0;
+    return 0;
+}
+int save_sync_fetch_timed(const char *cloud, const char *local, int timeout_ms) {
+    (void)cloud; (void)local; (void)timeout_ms;
+    return -1;
+}
+int front_save_sync_store(const char *local, const char *cloud) {
+    (void)local; (void)cloud;
+    return -1;
+}
 void dm_input_peek(uint64_t *buttons, int32_t axes[4]) {
     DuoHarnessInput input = duo_harness_input();
     *buttons = input.buttons;
@@ -142,5 +157,3 @@ void dm_input_peek(uint64_t *buttons, int32_t axes[4]) {
 }
 void dm_cloud_saves_env(void) {}
 int save_sync_flush(int timeout_ms) { (void)timeout_ms; return 1; }
-
-void tlr_touch_reset(void) {}
