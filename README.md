@@ -12,16 +12,23 @@
 
 ## 先试改或检查源码
 
-解压 ZIP 并进入含 `build.sh` 的目录，或用 Git 克隆。以下命令在 Apple Silicon Mac 的终端执行。
+在 Apple Silicon Mac 上安装完整 Xcode 并打开一次，完成初始组件安装。以下命令使用 [Homebrew](https://brew.sh/zh-cn/) 安装工具。
+
+如果已下载 ZIP，解压并在终端进入含 `build.sh` 的目录。使用 Git 的读者先运行以下两行。
 
 ```bash
 git clone https://github.com/Navidiaa/tlr-remastered-mod.git
 cd tlr-remastered-mod
+```
+
+然后安装 Python 并检查模组。
+
+```bash
 brew install python@3.12
 ./build.sh check
 ```
 
-安装完整 Xcode 并至少打开一次，完成初始组件安装。`check` 在本地生成索引、编译 ARM64 补丁，运行 4 项输入检查和 10 项原生测试，不下载游戏或上游框架。第一次修改可以从 [装备效果文字](data/equipment_effects.json) 入手，保存后再执行 `./build.sh check`。查看 [编辑指南](docs/editing.md) 了解哪些修改需要重新打包。若只改手柄或布局，可以直接运行[无游戏文件的 iOS 界面测试](docs/editing.md#不带游戏测试-ios-界面)。
+`check` 在本地生成索引、编译 ARM64 补丁，运行 4 项输入检查和 10 项原生测试，不下载游戏或上游框架。第一次修改可以从 [装备效果文字](data/equipment_effects.json) 入手，保存后再执行 `./build.sh check`。查看 [编辑指南](docs/editing.md) 了解哪些修改需要重新打包。若只改手柄或布局，可以直接运行[无游戏文件的 iOS 界面测试](docs/editing.md#不带游戏测试-ios-界面)。
 
 ## 准备构建环境
 
@@ -73,7 +80,7 @@ BUNDLE="org.example.myTLRMod"
 open dist/TLR-Mod.xcworkspace
 ```
 
-1. 在 Xcode 中打开游戏目标的 Signing & Capabilities，选择自己的 Team，检查 Bundle Identifier 与 `BUNDLE` 一致。两种 iOS 构建都请求 Increased Memory Limit，签名时请保留此能力并使用支持它的描述文件。
+1. 在 Xcode 中选择名称以 `TLR Mod` 开头的运行方案，打开 `DmIOS` 目标的 Signing & Capabilities，选择自己的 Team，检查 Bundle Identifier 与 `BUNDLE` 一致。两种 iOS 构建都请求 Increased Memory Limit，签名时请保留此能力并使用支持它的描述文件。
 2. 连接设备，按提示信任 Mac、启用开发者模式，选择真机并按 ⌘R。首次安装后先停止运行，继续复制资源。
 3. 两种 iOS 构建都将大体积游戏数据独立存放。用 `xcrun devicectl list devices` 查找自己的设备标识，然后执行下方命令。也可用 Finder 文件共享将构建出的 `RomFS.img` 复制到该 App 的文稿根目录。
 
@@ -96,6 +103,7 @@ bash .build/nxnative/scripts/push_romfs.sh "$DEVICE" "$BUNDLE" \
 | 提示版本不匹配 | 确认是 v65536，`--game` 指向同时包含程序和资源的目录。不要跳过版本检查 |
 | 日志中有 `provisional game profile` | 配置位于本地 `profile/`，上游按自定义配置加载。完整成功以脚本退出码 0 和末尾「输出」为准 |
 | Mac 能启动，iOS 提示缺少资源 | 检查是否按实际签名的 App 标识复制了本次生成的镜像 |
+| 签名工具提示 IPA 内文件太大 | 即使单独复制游戏资源，着色器文件也可能接近 4 GiB。按上方 Xcode 工程方式安装，并给设备留出应用和游戏资源所需的空间 |
 | 文字与预期语言不同 | 默认使用 `en-US` 语言槽。中文界面取决于自己的配套资源，仓库没有打包翻译资源 |
 | 内存紧张 | 可用 `J=2 DM_REWRITE_J=2 ./build.sh mac --game "$GAME"` 降低并发 |
 
