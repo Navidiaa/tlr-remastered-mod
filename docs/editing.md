@@ -21,7 +21,6 @@
 | 游戏端补丁和菜单 | [profile/patches.py](../profile/patches.py)、`profile/*.S`、`profile/*.c`、`profile/*_patch.py` |
 | Mac 菜单、键盘和启动设置 | [front_mac.m](../runtime/dm/host/front_mac.m)、[launcher.c](../runtime/dm/mac/launcher.c) |
 | iOS 触控和布局 | [runtime/dm/ios/Sources](../runtime/dm/ios/Sources) |
-| Mac 与 iOS 的原创应用图标 | [tools/mod_icon.swift](../tools/mod_icon.swift)，改完运行 `./build.sh check`，打开 `.build/tests/icon.jpg` 预览 |
 | 生成索引、编译与打包 | [tools/prepare.py](../tools/prepare.py)、[tools/build.py](../tools/build.py) |
 
 任务编号须保持从 1 到 70 连续，并与图鉴一致。修改怪物、装备、地图或物品的引用前，请核对同一个 ID 在其他表中的用途。常规编辑不必修改 Build ID 或程序地址。
@@ -38,10 +37,13 @@ v65536/
 │   ├── rtld
 │   ├── sdk
 │   └── subsdk0
-└── RomFS.img
+├── RomFS.img
+└── icon.jpg        # 本地原版图标，可选
 ```
 
 `RomFS.img` 指 nxnative 已生成的 `DMROMFS1` 格式。也可用完整、已合并更新的 `romfs/` 目录代替它，其中应有 `TLR/Content/Paks/TLR-Switch.pak` 及其他配套文件。两种资源格式只保留一种。更改文件名不能转换格式。
+
+Mac、iOS 工程和 IPA 使用相同的本地图标。脚本先在 `GAME` 根目录查找 `icon.jpg`、`icon.jpeg` 或游戏的 `icon_*.dat`，接着检查 `control/` 和 `Control/`。多语言图标优先使用 `icon_AmericanEnglish.dat`，其次为 `icon_Japanese.dat`。可用 `doctor` 查看选中的文件。图标只复制到本机构建缓存，源文件保持不变。没有找到时会清理旧图标缓存，由系统显示默认图标。补齐图标后重新运行对应的构建命令即可。
 
 `./build.sh doctor --game "$GAME"` 会核对游戏标识、三个模块的 Build ID 以及资源目录或镜像索引。它不能证明全部资源完好。检查通过后，返回 [README](../README.md#安装到-mac) 继续安装。
 

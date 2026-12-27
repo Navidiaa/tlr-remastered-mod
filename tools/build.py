@@ -121,6 +121,43 @@ def validate_game(folder):
     return exefs, image, tree
 
 
+def local_icon(folder):
+    """Find the player's extracted game icon, including unrenamed Control files."""
+    for root in (folder, folder / "control", folder / "Control"):
+        if not root.is_dir():
+            continue
+        for name in ("icon.jpg", "icon.jpeg", "icon_AmericanEnglish.dat", "icon_Japanese.dat"):
+            icon = root / name
+            if icon.is_file() and icon.stat().st_size:
+                return icon
+        for icon in sorted(root.glob("icon_*.dat")):
+            if icon.is_file() and icon.stat().st_size:
+                return icon
+    return None
+
+
+def check_icon(folder):
+    icon = local_icon(folder)
+    if icon is None:
+        print("未找到本地游戏图标。可将原版 icon.jpg 放在 ExeFS 同级目录，缺少时不设置自定义图标。")
+        return None
+    result = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(icon)],
+                            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if result.returncode or not all(re.search(rf"{field}:\s*[1-9]\d*", result.stdout)
+                                    for field in ("pixelWidth", "pixelHeight")):
+        raise ValueError(f"无法读取本地游戏图标 {icon.name}，请检查文件或将它移出游戏目录后重试。")
+    print("使用本地游戏原图标", icon.relative_to(folder))
+    return icon
+
+
+def stage_icon(source, target):
+    """Only the private build cache gets a copy. Never reuse a previous game's icon."""
+    if source is None:
+        target.unlink(missing_ok=True)
+    else:
+        update(target, source.read_bytes())
+
+
 def doctor(game, ios=False):
     print(platform.machine(), "macOS", platform.mac_ver()[0], "Python", platform.python_version())
     errors = []
@@ -156,6 +193,7 @@ def doctor(game, ios=False):
     if game:
         _, image, _ = validate_game(game.resolve())
         print("游戏标识与三个模块的 Build ID 通过，资源类型", "RomFS.img" if image.is_file() else "romfs")
+        check_icon(game.resolve())
     free = shutil.disk_usage(ROOT).free / 2**30
     print(f"本卷可用空间 {free:.1f} GiB")
     if errors:
@@ -197,24 +235,15 @@ def ui_test(simulator):
         "-jobs", "2", "CODE_SIGNING_ALLOWED=NO", cwd=harness)
 
 
-def make_icon(path):
-    # Both upstream packagers look for icon.jpg beside the prepared RomFS.
-    # Write only to our build tree, never to the player's game directory.
-    with tempfile.TemporaryDirectory(dir=BUILD) as temp:
-        icon = Path(temp) / "mod.jpg"
-        run("xcrun", "swift", ROOT / "tools/mod_icon.swift", icon)
-        data = icon.read_bytes()
-        if not data.startswith(b"\xff\xd8") or not data.endswith(b"\xff\xd9"):
-            raise ValueError("Mod 图标未生成")
-        update(path, data)
-
-
 def package(args):
-    exefs, image, tree = validate_game(args.game.resolve())
+    folder = args.game.resolve()
+    exefs, image, tree = validate_game(folder)
+    icon = check_icon(folder)
     python = python_env()
     engine()
     compile_guest(ENGINE / "dm/host", PROFILE)
-    make_icon(WORK / "extract/v65536/icon.jpg")
+    # Both packagers read icon.jpg beside the prepared RomFS.
+    stage_icon(icon, WORK / "extract/v65536/icon.jpg")
     apple = args.target == "mac"
     out = ROOT / "dist"
     out.mkdir(exist_ok=True)
@@ -222,7 +251,7 @@ def package(args):
     env = dict(os.environ, DM_TLR_CHEST_INDEX=str(ROOT / "data/chests.json"), DM_APP_BUILD="1",
                J=os.getenv("J", "4"), DM_REWRITE_J=os.getenv("DM_REWRITE_J", "4"))
     env["PATH"] = str(python.parent) + os.pathsep + env["PATH"]
-    for v in ("DM_GAMES_DIR", "DM_GAMES_FIRST", "DM_GAME"):
+    for v in ("DM_GAMES_DIR", "DM_GAMES_FIRST", "DM_GAME", "DM_ICON"):
         env.pop(v, None)
     # Create a private view of one version. Do not write to the source game folder.
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
@@ -254,8 +283,8 @@ def package(args):
         ensure(resources / "dm")
         if (resources / "tlr_chest_index.json").read_bytes() != (ROOT / "data/chests.json").read_bytes():
             raise ValueError("Mac 包内宝箱索引不一致。")
-        if not (resources / "AppIcon.icns").is_file():
-            raise ValueError("Mac 包内缺少图标。")
+        if (resources / "AppIcon.icns").is_file() != (icon is not None):
+            raise ValueError("Mac 应用图标与本地游戏输入不一致。")
         run("codesign", "--verify", "--deep", "--strict", artifact)
     print("输出", out / "TLR-Mod.xcworkspace" if args.target == "xcode" else artifact)
     if not apple:
@@ -290,7 +319,6 @@ def main():
             cli.error("该目录中已有另一个构建在运行。")
         if args.target == "check":
             run(sys.executable, ROOT / "tests/test_inputs.py")
-            make_icon(BUILD / "tests/icon.jpg")
             test()
         elif args.target == "ui-test":
             ui_test(args.simulator)

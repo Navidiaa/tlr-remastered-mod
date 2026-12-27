@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from build import IDS, MARKER, TITLE, validate_game
+from build import IDS, MARKER, TITLE, check_icon, local_icon, stage_icon, validate_game
 
 
 def fake_image(marker=MARKER):
@@ -67,6 +67,42 @@ class InputChecks(unittest.TestCase):
             self.image.write_bytes(image)
             with self.assertRaisesRegex(ValueError, "RomFS.img"):
                 validate_game(self.root)
+
+    def test_local_icon_precedence(self):
+        control = self.root / "Control"
+        control.mkdir()
+        japanese = control / "icon_Japanese.dat"
+        english = control / "icon_AmericanEnglish.dat"
+        jpg = self.root / "icon.jpg"
+        for path in (japanese, english, jpg):
+            path.write_bytes(b"synthetic")
+            self.assertTrue(local_icon(self.root).samefile(path))
+        jpg.write_bytes(b"")
+        self.assertTrue(local_icon(self.root).samefile(english))
+
+    def test_icon_switch_and_clear(self):
+        source = self.root / "icon.jpg"
+        cached = self.root.parent / "build" / "extract" / "icon.jpg"
+        for payload in (b"first", b"second"):
+            source.write_bytes(payload)
+            stage_icon(local_icon(self.root), cached)
+            self.assertEqual(cached.read_bytes(), payload)
+            self.assertEqual(source.read_bytes(), payload)
+            self.assertFalse(cached.samefile(source))
+        source.unlink()
+        stage_icon(local_icon(self.root), cached)
+        self.assertFalse(cached.exists())
+
+    def test_no_icon_is_optional(self):
+        self.assertIsNone(local_icon(self.root))
+        cached = self.root.parent / "build" / "icon.jpg"
+        stage_icon(None, cached)
+        self.assertFalse(cached.exists())
+
+    def test_bad_local_icon(self):
+        (self.root / "icon.jpg").write_bytes(b"not an image")
+        with self.assertRaisesRegex(ValueError, "icon.jpg"):
+            check_icon(self.root)
 
 
 if __name__ == "__main__":

@@ -33,6 +33,13 @@ xcuserdata/
 *.nsz
 *.nca
 *.nso
+*.nacp
+*.icns
+[Ii]con.[jJ][pP][gG]
+[Ii]con.[jJ][pP][eE][gG]
+[Ii]con_*.[dD][aA][tT]
+[Aa]pp[Ii]con*.png
+*.appiconset/
 *.pak
 *.img
 *.bin

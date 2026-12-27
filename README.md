@@ -1,5 +1,3 @@
-<img src="docs/mod-icon.jpg" width="116" align="right" alt="原创 Mod 图标">
-
 # 最后的神迹 Remastered · 游戏 Mod
 
 > **本项目不包含游戏源文件，请自行查找。** 仅适配 Switch 版 **1.0.1**（`v65536`）。
@@ -28,7 +26,7 @@ brew install python@3.12
 ./build.sh check
 ```
 
-`check` 在本地生成索引、编译 ARM64 补丁，运行 4 项输入检查和 10 项原生测试，不下载游戏或上游框架。第一次修改可以从 [装备效果文字](data/equipment_effects.json) 入手，保存后再执行 `./build.sh check`。查看 [编辑指南](docs/editing.md) 了解哪些修改需要重新打包。若只改手柄或布局，可以直接运行[无游戏文件的 iOS 界面测试](docs/editing.md#不带游戏测试-ios-界面)。
+`check` 在本地生成索引、编译 ARM64 补丁，运行输入检查和 10 项原生测试，不下载游戏或上游框架。第一次修改可以从 [装备效果文字](data/equipment_effects.json) 入手，保存后再执行 `./build.sh check`。查看 [编辑指南](docs/editing.md) 了解哪些修改需要重新打包。若只改手柄或布局，可以直接运行[无游戏文件的 iOS 界面测试](docs/editing.md#不带游戏测试-ios-界面)。
 
 ## 准备构建环境
 
@@ -54,6 +52,8 @@ GAME="$HOME/Games/TLR/v65536"
 ./build.sh doctor --game "$GAME"
 ```
 
+Mac 和 iOS 构建会自动读取自己游戏目录中的原版图标。保留与 `ExeFS` 同级的 `icon.jpg` 即可。仓库不附图标，缺少时脚本会提示并继续构建。
+
 检查通过后在同一个终端执行以下安装命令。另开窗口时要重新设置 `GAME`。
 
 ## 安装到 Mac
@@ -63,7 +63,7 @@ GAME="$HOME/Games/TLR/v65536"
 open dist/TLR-Mod.app
 ```
 
-构建完成后，脚本会检查补丁、宝箱索引、原创应用图标和本机临时签名。要长期使用，可以把 `dist/TLR-Mod.app` 拖到「应用程序」。请从应用图标或上面的 `open` 命令启动。直接无窗口运行包内的 `dmhost` 会跳过前端初始化，可能在首帧前退出。
+构建完成后，脚本会检查补丁、宝箱索引、应用图标和本机临时签名。要长期使用，可以把 `dist/TLR-Mod.app` 拖到「应用程序」。请从应用图标或上面的 `open` 命令启动。直接无窗口运行包内的 `dmhost` 会跳过前端初始化，可能在首帧前退出。
 
 首次需编译大量着色器，之后在同一目录构建可以复用缓存。不要在同一份仓库同时启动两个构建。
 
